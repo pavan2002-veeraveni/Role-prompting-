@@ -33,9 +33,11 @@ RUN pip install --upgrade pip \
 FROM base AS test
 
 COPY --from=builder /opt/venv /opt/venv
+RUN pip install pytest-cov
 COPY alembic.ini pyproject.toml ./
 COPY alembic ./alembic
 COPY app ./app
+COPY scripts ./scripts
 COPY tests ./tests
 
 CMD ["pytest", "-v", "--cov=app", "--cov-report=term-missing"]
