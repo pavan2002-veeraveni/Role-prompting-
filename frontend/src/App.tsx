@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthScreen } from "./components/AuthScreen";
 import { UsersModule } from "./components/UsersModule";
 import type { AuthUser, Persona, RoleName, RunResult, TabId, TextMetrics, TraceEvent } from "./types";
@@ -181,6 +181,7 @@ export default function App() {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [authChecking, setAuthChecking] = useState<boolean>(Boolean(localStorage.getItem(TOKEN_KEY)));
+  const verifiedTokenRef = useRef<string | null>(null);
 
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [health, setHealth] = useState<{ status: string; provider_mode: string } | null>(null);
@@ -251,9 +252,14 @@ export default function App() {
       .catch(() => setApiOnline(false));
   }, []);
 
-  // Rehydrate user session if token exists
+  // Rehydrate user session if token exists (skip redundant fetch right after login)
   useEffect(() => {
     if (!token) {
+      verifiedTokenRef.current = null;
+      setAuthChecking(false);
+      return;
+    }
+    if (verifiedTokenRef.current === token && currentUser) {
       setAuthChecking(false);
       return;
     }
@@ -263,6 +269,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Invalid session"))))
       .then((user: AuthUser) => {
         if (!active) return;
+        verifiedTokenRef.current = token;
         setCurrentUser(user);
         setActiveTab((prev) => (user.allowed_modules.includes(prev) ? prev : user.allowed_modules[0] || "personas"));
       })
@@ -276,7 +283,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [token, clearSession]);
+  }, [token, currentUser, clearSession]);
 
   // Load personas whenever authenticated
   const loadPersonas = useCallback(async () => {
@@ -299,6 +306,7 @@ export default function App() {
   }, [currentUser, loadPersonas]);
 
   function handleAuthenticated(newToken: string, user: AuthUser) {
+    verifiedTokenRef.current = newToken;
     localStorage.setItem(TOKEN_KEY, newToken);
     setToken(newToken);
     setCurrentUser(user);

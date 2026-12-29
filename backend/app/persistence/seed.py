@@ -1,9 +1,19 @@
+import uuid
+
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.persistence.db import Base, SessionLocal, engine
 from app.persistence.models import Persona, User
 from app.security import hash_password
+
+# Fixed namespace so seeded personas/users share identical IDs across serverless instances.
+ROLELAB_SEED_NAMESPACE = uuid.UUID("7f3b9c12-4a8e-4d61-9b52-8e1f2a3c4d5e")
+
+
+def deterministic_id(kind: str, key: str) -> str:
+    return str(uuid.uuid5(ROLELAB_SEED_NAMESPACE, f"{kind}:{key}"))
+
 
 DEFAULT_PERSONAS = [
     {
@@ -77,7 +87,7 @@ def seed_personas(db: Session) -> None:
     for item in DEFAULT_PERSONAS:
         existing = db.query(Persona).filter(Persona.key == item["key"]).first()
         if not existing:
-            db.add(Persona(**item, version=1, enabled=True))
+            db.add(Persona(id=deterministic_id("persona", item["key"]), **item, version=1, enabled=True))
     db.commit()
 
 
@@ -87,6 +97,7 @@ def seed_users(db: Session) -> None:
         if not existing:
             db.add(
                 User(
+                    id=deterministic_id("user", item["username"]),
                     username=item["username"],
                     email=item["email"],
                     display_name=item["display_name"],

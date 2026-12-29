@@ -47,6 +47,31 @@ def test_seed_users_is_idempotent(test_db):
     assert usernames == ["admin", "auditor", "planner", "teacher"]
 
 
+def test_seeded_ids_are_deterministic_across_instances():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.persistence.db import Base
+    from app.persistence.models import Persona
+    from app.persistence.seed import seed_personas
+
+    def create_seeded_ids():
+        eng = create_engine("sqlite:///:memory:", future=True)
+        Base.metadata.create_all(bind=eng)
+        with sessionmaker(bind=eng)() as s:
+            seed_personas(s)
+            seed_users(s)
+            u_ids = {u.username: u.id for u in s.query(User).all()}
+            p_ids = {p.key: p.id for p in s.query(Persona).all()}
+        eng.dispose()
+        return u_ids, p_ids
+
+    u1, p1 = create_seeded_ids()
+    u2, p2 = create_seeded_ids()
+    assert u1 == u2
+    assert p1 == p2
+
+
 @pytest.mark.asyncio
 async def test_unauthenticated_requests_return_401(anon_client):
     assert (await anon_client.get("/api/v1/health")).status_code == 200
