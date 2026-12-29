@@ -1,0 +1,193 @@
+{
+  "run_id": "guardrails-evidence-suite",
+  "task_type": "guardrails_evidence",
+  "provider_mode": "mock",
+  "status": "completed",
+  "events": [
+    {
+      "check": "step_limit",
+      "step": 1,
+      "event_type": "provider_call",
+      "role": "auditor",
+      "session_id": "ecfee918-0ba5-49c7-a7e8-bee0b0ddfa6f",
+      "duration_ms": 0.04,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 82,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "Risk assessment for 'Step limit check.': control gap if provenance, schema validation, and mitigation checks are absent. Fact: mock-mode telemetry confirms dete"
+      }
+    },
+    {
+      "check": "step_limit",
+      "step": 1,
+      "event_type": "limit_reached",
+      "role": "planner",
+      "session_id": "a26fb80f-d044-41d6-9f3d-59a40f0f0b4d",
+      "duration_ms": 0.0,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 0,
+      "validation_status": "quarantined",
+      "error_category": "STEP_LIMIT",
+      "safe_summary": {
+        "reason": "max_steps_per_run",
+        "message": "Step limit reached."
+      }
+    },
+    {
+      "check": "timeout",
+      "step": 1,
+      "event_type": "provider_retry",
+      "role": "auditor",
+      "session_id": "181d8d8c-133d-4069-bcbb-82ab02b92233",
+      "duration_ms": 26.77,
+      "provider": "mock",
+      "model": "guardrail-evidence-v1",
+      "retry_number": 0,
+      "tokens_estimate": 0,
+      "validation_status": "pending",
+      "error_category": "TimeoutError",
+      "safe_summary": {
+        "error": "TimeoutError",
+        "attempt": 1,
+        "max_attempts": 2,
+        "backoff_seconds": 0.05,
+        "timeout_seconds": 0.02
+      }
+    },
+    {
+      "check": "timeout",
+      "step": 2,
+      "event_type": "provider_retry",
+      "role": "auditor",
+      "session_id": "181d8d8c-133d-4069-bcbb-82ab02b92233",
+      "duration_ms": 30.64,
+      "provider": "mock",
+      "model": "guardrail-evidence-v1",
+      "retry_number": 1,
+      "tokens_estimate": 0,
+      "validation_status": "pending",
+      "error_category": "TimeoutError",
+      "safe_summary": {
+        "error": "TimeoutError",
+        "attempt": 2,
+        "max_attempts": 2,
+        "backoff_seconds": 0.0,
+        "timeout_seconds": 0.02
+      }
+    },
+    {
+      "check": "retry_backoff",
+      "step": 1,
+      "event_type": "provider_retry",
+      "role": "auditor",
+      "session_id": "375d6b5a-b3da-4b88-a3b4-a88803243ed5",
+      "duration_ms": 0.09,
+      "provider": "mock",
+      "model": "guardrail-evidence-v1",
+      "retry_number": 0,
+      "tokens_estimate": 0,
+      "validation_status": "pending",
+      "error_category": "TransientProviderError",
+      "safe_summary": {
+        "error": "TransientProviderError",
+        "attempt": 1,
+        "max_attempts": 3,
+        "backoff_seconds": 0.05
+      }
+    },
+    {
+      "check": "retry_backoff",
+      "step": 2,
+      "event_type": "provider_call",
+      "role": "auditor",
+      "session_id": "375d6b5a-b3da-4b88-a3b4-a88803243ed5",
+      "duration_ms": 0.04,
+      "provider": "mock",
+      "model": "guardrail-evidence-v1",
+      "retry_number": 1,
+      "tokens_estimate": 14,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "recovered output text here for test"
+      }
+    },
+    {
+      "check": "retry_backoff",
+      "step": 3,
+      "event_type": "provider_call",
+      "role": "planner",
+      "session_id": "2044e262-3dc4-404c-9ca6-85c5b5638073",
+      "duration_ms": 0.03,
+      "provider": "mock",
+      "model": "guardrail-evidence-v1",
+      "retry_number": 0,
+      "tokens_estimate": 14,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "recovered output text here for test"
+      }
+    },
+    {
+      "check": "retry_backoff",
+      "step": 4,
+      "event_type": "provider_call",
+      "role": "teacher",
+      "session_id": "3a04f36c-05bc-41d1-b7f5-f2e956e5686c",
+      "duration_ms": 0.04,
+      "provider": "mock",
+      "model": "guardrail-evidence-v1",
+      "retry_number": 0,
+      "tokens_estimate": 14,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "recovered output text here for test"
+      }
+    },
+    {
+      "check": "token_budget",
+      "step": 0,
+      "event_type": "budget_exceeded",
+      "role": "auditor",
+      "session_id": "043c4929-7527-4dd7-b36e-ca37b0522d18",
+      "duration_ms": 0.0,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 471,
+      "validation_status": "quarantined",
+      "error_category": "BUDGET_EXCEEDED",
+      "safe_summary": {
+        "reason": "input_exceeds_remaining_budget",
+        "budget": 100,
+        "used": 0,
+        "estimated_input_tokens": 471
+      }
+    },
+    {
+      "check": "output_validation",
+      "step": 1,
+      "event_type": "output_quarantined",
+      "role": "auditor",
+      "session_id": "505217c9-908d-4925-9992-ae49d104a1c6",
+      "duration_ms": 0.04,
+      "provider": "mock",
+      "model": "guardrail-evidence-v1",
+      "retry_number": 0,
+      "tokens_estimate": 4,
+      "validation_status": "quarantined",
+      "error_category": "OUTPUT_VALIDATION_ERROR",
+      "safe_summary": {
+        "reason": "Model returned empty or non-text output."
+      }
+    }
+  ]
+}

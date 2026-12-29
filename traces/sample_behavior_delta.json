@@ -1,0 +1,80 @@
+{
+  "run_id": "6fc49e34-a57f-4760-b0b6-9857c7a9d5bf",
+  "task_type": "behavior_delta",
+  "provider_mode": "mock",
+  "status": "completed",
+  "total_steps": 3,
+  "retry_count": 0,
+  "tokens_used": 322,
+  "token_budget": 2500,
+  "aggregate_metrics": {
+    "pairwise_deltas": {
+      "auditor_vs_planner": {
+        "word_count_delta": -11,
+        "jargon_count_delta": 2,
+        "reading_level_delta": 3.88
+      },
+      "auditor_vs_teacher": {
+        "word_count_delta": -12,
+        "jargon_count_delta": 9,
+        "reading_level_delta": 7.87
+      },
+      "planner_vs_teacher": {
+        "word_count_delta": -1,
+        "jargon_count_delta": 7,
+        "reading_level_delta": 3.99
+      }
+    },
+    "persona_count": 3
+  },
+  "events": [
+    {
+      "step": 1,
+      "event_type": "provider_call",
+      "role": "auditor",
+      "session_id": "f19360e8-f0d8-44e6-9c1b-8a929fd2f768",
+      "duration_ms": 0.08,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 92,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "Risk assessment for 'Explain how bounded retries protect an API workflow.': control gap if provenance, schema validation, and mitigation checks are absent. Fact"
+      }
+    },
+    {
+      "step": 2,
+      "event_type": "provider_call",
+      "role": "planner",
+      "session_id": "748c5358-2d05-4fda-90b9-ac7cc8ea990d",
+      "duration_ms": 0.06,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 114,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "Execution plan for 'Explain how bounded retries protect an API workflow.': Step 1 (Owner: Engineer, estimate: 2h, dep: none) define schema and orchestration lim"
+      }
+    },
+    {
+      "step": 3,
+      "event_type": "provider_call",
+      "role": "teacher",
+      "session_id": "280b53f1-bb8a-45fd-8c13-948551c4c4fb",
+      "duration_ms": 0.04,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 116,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "Think of 'Explain how bounded retries protect an API workflow.' like a labeled postal mailroom. Each desk has one clear job and uses its own bin so letters neve"
+      }
+    }
+  ]
+}

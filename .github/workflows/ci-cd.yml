@@ -1,0 +1,409 @@
+name: RoleLab CI/CD
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: rolelab-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.11"
+  NODE_VERSION: "20"
+  REGISTRY: ghcr.io
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Backend lint, syntax, trace hygiene, migrations, seed & pytest suite
+  # ---------------------------------------------------------------------------
+  backend-quality:
+    name: Backend Quality & PostgreSQL Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rolelab
+          POSTGRES_PASSWORD: rolelab
+          POSTGRES_DB: rolelab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U rolelab -d rolelab"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql+psycopg://rolelab:rolelab@127.0.0.1:5432/rolelab
+      TEST_DATABASE_URL: postgresql+psycopg://rolelab:rolelab@127.0.0.1:5432/rolelab
+      LLM_PROVIDER: mock
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies and tooling
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt pytest-cov ruff
+
+      - name: Bytecode syntax check
+        working-directory: backend
+        run: python -m compileall -q app alembic tests
+
+      - name: Lint with Ruff
+        working-directory: backend
+        run: ruff check app alembic tests
+
+      - name: Validate committed trace artifacts (JSON & secret hygiene)
+        run: |
+          python - <<'PY'
+          import json, pathlib, re, sys
+          secret_pats = [
+              re.compile(r"sk-[A-Za-z0-9_-]{12,}"),
+              re.compile(r"SECRET-MARKER-[A-Za-z0-9_-]+"),
+              re.compile(r"(?i)bearer\s+[A-Za-z0-9._-]+"),
+          ]
+          files = sorted(pathlib.Path("traces").glob("*.json"))
+          assert files, "No trace files found in traces/"
+          for fp in files:
+              raw = fp.read_text(encoding="utf-8")
+              data = json.loads(raw)
+              for key in ("run_id", "task_type", "provider_mode", "status", "events"):
+                  assert key in data, f"{fp}: missing key '{key}'"
+              for pat in secret_pats:
+                  assert not pat.search(raw), f"{fp}: unredacted secret pattern detected: {pat.pattern}"
+          print(f"Validated {len(files)} trace artifact(s).")
+          PY
+
+      - name: Verify Alembic migrations (upgrade -> downgrade -> upgrade)
+        working-directory: backend
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+
+      - name: Verify idempotent persona seeding
+        working-directory: backend
+        run: |
+          python -m app.persistence.seed
+          python -m app.persistence.seed
+          python - <<'PY'
+          from app.persistence.db import SessionLocal
+          from app.persistence.models import Persona
+          with SessionLocal() as db:
+              keys = sorted(p.key for p in db.query(Persona).all())
+              assert keys == ["auditor", "planner", "teacher"], f"Unexpected personas: {keys}"
+          print("Idempotent seed verified:", keys)
+          PY
+
+      - name: Run pytest with coverage against PostgreSQL 16
+        working-directory: backend
+        run: |
+          pytest -v \
+            --cov=app \
+            --cov-report=term-missing \
+            --cov-report=xml:coverage.xml \
+            --cov-fail-under=85
+
+      - name: Upload backend coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/coverage.xml
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # 2. Frontend TypeScript type-check & production Vite bundle build
+  # ---------------------------------------------------------------------------
+  frontend-quality:
+    name: Frontend Type-Check & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: TypeScript type-check
+        working-directory: frontend
+        run: npx tsc --noEmit -p tsconfig.json
+
+      - name: Build production bundle
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: /api/v1
+        run: npm run build
+
+      - name: Verify production bundle output
+        run: test -f frontend/dist/index.html
+
+      - name: Upload frontend dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # 3. Docker image builds, Compose smoke E2E checks & Trivy security scans
+  # ---------------------------------------------------------------------------
+  docker-build-and-smoke:
+    name: Docker Build, Smoke E2E & Trivy Scan
+    runs-on: ubuntu-latest
+    needs: [backend-quality, frontend-quality]
+    env:
+      POSTGRES_PORT: "5432"
+      API_PORT: "8000"
+      FRONTEND_PORT: "5173"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Run containerized backend test target
+        run: |
+          docker build --target test -t rolelab-api-test ./backend
+          docker run --rm -e LLM_PROVIDER=mock rolelab-api-test
+
+      - name: Start full stack with Docker Compose
+        run: docker compose up -d --build --wait --wait-timeout 120
+
+      - name: Run live end-to-end smoke tests (RBAC + API + Nginx proxy + Frontend)
+        run: |
+          python - <<'PY'
+          import json, urllib.error, urllib.request
+
+          def req(url, payload=None, headers=None):
+              data = json.dumps(payload).encode("utf-8") if payload is not None else None
+              hdrs = {"Content-Type": "application/json"} if data else {}
+              if headers:
+                  hdrs.update(headers)
+              r = urllib.request.Request(url, data=data, headers=hdrs)
+              with urllib.request.urlopen(r, timeout=10) as resp:
+                  assert resp.status == 200, f"{url} -> HTTP {resp.status}"
+                  return resp.read().decode("utf-8")
+
+          def expect_status(url, expected, payload=None, headers=None):
+              data = json.dumps(payload).encode("utf-8") if payload is not None else None
+              hdrs = {"Content-Type": "application/json"} if data else {}
+              if headers:
+                  hdrs.update(headers)
+              r = urllib.request.Request(url, data=data, headers=hdrs)
+              try:
+                  urllib.request.urlopen(r, timeout=10)
+                  raise AssertionError(f"Expected HTTP {expected} from {url}, got 200")
+              except urllib.error.HTTPError as exc:
+                  assert exc.code == expected, f"Expected HTTP {expected} from {url}, got {exc.code}"
+
+          health = json.loads(req("http://127.0.0.1:8000/api/v1/health"))
+          assert health["status"] == "ok" and health["provider_mode"] == "mock", health
+
+          # Unauthenticated access must be rejected with 401
+          expect_status("http://127.0.0.1:8000/api/v1/personas", 401)
+
+          # Login as admin and teacher
+          admin_login = json.loads(req("http://127.0.0.1:8000/api/v1/auth/login", {"username": "admin", "password": "Admin@12345"}))
+          admin_hdr = {"Authorization": f"Bearer {admin_login['access_token']}"}
+          teacher_login = json.loads(req("http://127.0.0.1:8000/api/v1/auth/login", {"username": "teacher", "password": "Teacher@12345"}))
+          teacher_hdr = {"Authorization": f"Bearer {teacher_login['access_token']}"}
+
+          # Teacher must be blocked (403) from Auditor-only Isolation endpoint
+          expect_status("http://127.0.0.1:8000/api/v1/runs/isolation", 403, {"input_text": "Check isolation.", "token_budget": 2500}, headers=teacher_hdr)
+
+          personas = json.loads(req("http://127.0.0.1:8000/api/v1/personas", headers=admin_hdr))
+          assert len(personas) == 3, personas
+
+          delta = json.loads(req("http://127.0.0.1:8000/api/v1/runs/behavior-delta", {
+              "input_text": "Explain how bounded retries protect an API workflow.",
+              "token_budget": 2500,
+          }, headers=admin_hdr))
+          assert delta["status"] == "completed", delta
+
+          iso = json.loads(req("http://127.0.0.1:8000/api/v1/runs/isolation", {
+              "input_text": "Summarize the deployment checklist.",
+              "secret_marker": "SECRET-MARKER-SMOKE-01",
+              "token_budget": 2500,
+          }, headers=admin_hdr))
+          assert iso["status"] == "completed" and iso["result_payload"]["isolation_verified"] is True, iso
+
+          ho_ok = json.loads(req("http://127.0.0.1:8000/api/v1/runs/handoff", {
+              "input_text": "Evaluate session isolation controls.",
+              "token_budget": 2500,
+          }, headers=admin_hdr))
+          assert ho_ok["status"] == "completed", ho_ok
+
+          ho_bad = json.loads(req("http://127.0.0.1:8000/api/v1/runs/handoff?simulate_invalid=true", {
+              "input_text": "Evaluate session isolation controls.",
+              "token_budget": 2500,
+          }, headers=admin_hdr))
+          assert ho_bad["status"] == "quarantined", ho_bad
+
+          fail_demo = json.loads(req("http://127.0.0.1:8000/api/v1/runs/failure-demo", {
+              "input_text": "Is the release compliant?",
+              "token_budget": 2500,
+              "apply_mitigation": True,
+          }, headers=admin_hdr))
+          assert fail_demo["result_payload"]["followup_validation"] == "mitigated_and_validated", fail_demo
+
+          assert "ok" in req("http://127.0.0.1:5173/healthz")
+          html = req("http://127.0.0.1:5173/")
+          assert "RoleLab" in html
+          proxy_health = json.loads(req("http://127.0.0.1:5173/api/v1/health"))
+          assert proxy_health["status"] == "ok", proxy_health
+
+          print("All live Docker Compose RBAC smoke tests passed!")
+          PY
+
+      - name: Collect container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Tear down Docker Compose stack
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+      - name: Build production images for vulnerability scan
+        run: |
+          docker build --target runtime -t rolelab-api:scan ./backend
+          docker build --target runtime --build-arg VITE_API_BASE_URL=/api/v1 -t rolelab-frontend:scan ./frontend
+
+      - name: Scan backend image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: rolelab-api:scan
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Scan frontend image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: rolelab-frontend:scan
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  # ---------------------------------------------------------------------------
+  # 4. Publish versioned container images to GHCR (main & version tags only)
+  # ---------------------------------------------------------------------------
+  publish:
+    name: Publish ${{ matrix.service }} Image
+    runs-on: ubuntu-latest
+    needs: [docker-build-and-smoke]
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            context: ./backend
+            build_args: ""
+          - service: frontend
+            context: ./frontend
+            build_args: VITE_API_BASE_URL=/api/v1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}-${{ matrix.service }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push ${{ matrix.service }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          target: runtime
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: ${{ matrix.build_args }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          provenance: true
+          sbom: true
+
+  # ---------------------------------------------------------------------------
+  # 5. Deploy to Production (triggers webhook when configured)
+  # ---------------------------------------------------------------------------
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [publish]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    environment: production
+
+    steps:
+      - name: Trigger production deployment webhook
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+          DEPLOY_WEBHOOK_TOKEN: ${{ secrets.DEPLOY_WEBHOOK_TOKEN }}
+          IMAGE_TAG: sha-${{ github.sha }}
+        run: |
+          if [ -z "${DEPLOY_WEBHOOK_URL}" ]; then
+            echo "Images published to ${{ env.REGISTRY }}/${{ github.repository }}-{api,frontend} (tag: ${IMAGE_TAG})."
+            echo "Configure DEPLOY_WEBHOOK_URL secret in the 'production' environment to enable automatic rollout."
+            exit 0
+          fi
+          curl --fail --silent --show-error -X POST "${DEPLOY_WEBHOOK_URL}" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${DEPLOY_WEBHOOK_TOKEN}" \
+            -d "{\"repository\":\"${{ github.repository }}\",\"ref\":\"${{ github.ref }}\",\"sha\":\"${{ github.sha }}\",\"api_image\":\"${{ env.REGISTRY }}/${{ github.repository }}-api:${IMAGE_TAG}\",\"frontend_image\":\"${{ env.REGISTRY }}/${{ github.repository }}-frontend:${IMAGE_TAG}\"}"

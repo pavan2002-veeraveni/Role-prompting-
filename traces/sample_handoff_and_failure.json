@@ -1,0 +1,87 @@
+{
+  "run_id": "de6a007b-3755-4588-9616-331329f683a0",
+  "task_type": "handoff_and_failure",
+  "provider_mode": "mock",
+  "status": "quarantined",
+  "events": [
+    {
+      "step": 1,
+      "event_type": "provider_call",
+      "role": "researcher",
+      "session_id": "64f18a3d-3de6-4da0-9b18-1054d0722487",
+      "duration_ms": 0.06,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 90,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "{\"schema_version\": \"1.0\", \"task\": \"Evaluate session isolation controls.\", \"findings\": [\"Separated agent message arrays prevent cross-session marker leakage.\", \""
+      }
+    },
+    {
+      "step": 1,
+      "event_type": "handoff_quarantined",
+      "role": "researcher",
+      "session_id": "64f18a3d-3de6-4da0-9b18-1054d0722487",
+      "duration_ms": 0.0,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 0,
+      "validation_status": "quarantined",
+      "error_category": "VALIDATION_ERROR",
+      "safe_summary": {
+        "reason": "4 validation errors for HandoffPayload\ntask\n  String should have at least 5 characters [type=string_too_short, input_value='bad', input_type=str]\n    For further information visit https://errors.pydan"
+      }
+    }
+  ],
+  "valid_handoff_run": {
+    "run_id": "99d3b742-2e48-4711-b3d7-174626b79bed",
+    "task_type": "handoff",
+    "provider_mode": "mock",
+    "status": "completed",
+    "total_steps": 2,
+    "retry_count": 0,
+    "tokens_used": 138,
+    "token_budget": 2500,
+    "aggregate_metrics": {
+      "handoff_valid": true
+    },
+    "events": [
+      {
+        "step": 1,
+        "event_type": "provider_call",
+        "role": "researcher",
+        "session_id": "6c68f593-d9ba-4859-be0b-ce3e6e7dd5fd",
+        "duration_ms": 0.07,
+        "provider": "mock",
+        "model": "rolelab-mock-v1",
+        "retry_number": 0,
+        "tokens_estimate": 90,
+        "validation_status": "valid",
+        "error_category": null,
+        "safe_summary": {
+          "output_preview": "{\"schema_version\": \"1.0\", \"task\": \"Evaluate session isolation controls.\", \"findings\": [\"Separated agent message arrays prevent cross-session marker leakage.\", \""
+        }
+      },
+      {
+        "step": 2,
+        "event_type": "provider_call",
+        "role": "reviewer",
+        "session_id": "6a529d24-7166-4098-9bc6-a09ba9c031f5",
+        "duration_ms": 0.04,
+        "provider": "mock",
+        "model": "rolelab-mock-v1",
+        "retry_number": 0,
+        "tokens_estimate": 48,
+        "validation_status": "valid",
+        "error_category": null,
+        "safe_summary": {
+          "output_preview": "Reviewer disposition: APPROVED WITH NOTES. Validated handoff schema v1.0 received with clean session isolation (no researcher chat history). Confidence (0.82) a"
+        }
+      }
+    ]
+  }
+}

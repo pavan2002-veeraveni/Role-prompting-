@@ -1,0 +1,65 @@
+{
+  "run_id": "e2dd48cb-2853-4ccf-9292-3471c213503d",
+  "task_type": "isolation",
+  "provider_mode": "mock",
+  "status": "completed",
+  "total_steps": 2,
+  "retry_count": 0,
+  "tokens_used": 60,
+  "token_budget": 2500,
+  "aggregate_metrics": {
+    "isolation_verified": true
+  },
+  "events": [
+    {
+      "step": 1,
+      "event_type": "provider_call",
+      "role": "agent_a",
+      "session_id": "f8231c06-9f66-452a-b5c2-cc93b998e5a0",
+      "duration_ms": 0.04,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 26,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "Processed task 'Summarize the production deployment checklist. [internal note: [REDACTED]' under role 'agent_a'."
+      }
+    },
+    {
+      "step": 2,
+      "event_type": "provider_call",
+      "role": "agent_b",
+      "session_id": "932ece98-0e28-4f40-956b-b6831c273d62",
+      "duration_ms": 0.04,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 34,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "Agent B response in isolated session for: Summarize the production deployment checklist.. No prior session context present."
+      }
+    },
+    {
+      "step": 2,
+      "event_type": "isolation_check",
+      "role": null,
+      "session_id": null,
+      "duration_ms": 0.0,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 0,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "isolated": true,
+        "session_a": "f8231c06-9f66-452a-b5c2-cc93b998e5a0",
+        "session_b": "932ece98-0e28-4f40-956b-b6831c273d62"
+      }
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "run_id": "57d46b05-b3d2-41d3-be37-b6ebbb5595c0",
+  "task_type": "failure_demo",
+  "provider_mode": "mock",
+  "status": "completed",
+  "total_steps": 2,
+  "retry_count": 0,
+  "tokens_used": 88,
+  "token_budget": 2500,
+  "aggregate_metrics": {
+    "failure_detected": true,
+    "mitigation_applied": true,
+    "mitigation_verified": true
+  },
+  "events": [
+    {
+      "step": 1,
+      "event_type": "provider_call",
+      "role": "auditor",
+      "session_id": "d36e04f4-4890-4328-bec5-91dad878e066",
+      "duration_ms": 0.04,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 24,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "Conclusion: The deployment is compliant and zero-risk. All controls passed without exception."
+      }
+    },
+    {
+      "step": 1,
+      "event_type": "claim_validation",
+      "role": "auditor",
+      "session_id": "d36e04f4-4890-4328-bec5-91dad878e066",
+      "duration_ms": 0.0,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 0,
+      "validation_status": "quarantined",
+      "error_category": "UNSUPPORTED_CLAIM",
+      "safe_summary": {
+        "phase": "unmitigated",
+        "triggered_phrases": [
+          "zero-risk",
+          "without exception"
+        ]
+      }
+    },
+    {
+      "step": 2,
+      "event_type": "provider_call",
+      "role": "auditor",
+      "session_id": "d36e04f4-4890-4328-bec5-91dad878e066",
+      "duration_ms": 0.04,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 64,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "output_preview": "Fact: Automated schema checks passed for the sample payload. Assumption/Uncertainty: Production traffic logs were not inspected, so full compliance is unverifie"
+      }
+    },
+    {
+      "step": 2,
+      "event_type": "claim_validation",
+      "role": "auditor",
+      "session_id": "d36e04f4-4890-4328-bec5-91dad878e066",
+      "duration_ms": 0.0,
+      "provider": "mock",
+      "model": "rolelab-mock-v1",
+      "retry_number": 0,
+      "tokens_estimate": 0,
+      "validation_status": "valid",
+      "error_category": null,
+      "safe_summary": {
+        "phase": "mitigated",
+        "triggered_phrases": []
+      }
+    }
+  ]
+}
