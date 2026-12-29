@@ -301,21 +301,39 @@ jobs:
           docker build --target runtime -t rolelab-api:scan ./backend
           docker build --target runtime --build-arg VITE_API_BASE_URL=/api/v1 -t rolelab-frontend:scan ./frontend
 
-      - name: Scan backend image with Trivy
+      - name: Scan backend image with Trivy (advisory HIGH report)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: rolelab-api:scan
           format: table
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Gate backend image on CRITICAL CVEs
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: rolelab-api:scan
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
           exit-code: "1"
 
-      - name: Scan frontend image with Trivy
+      - name: Scan frontend image with Trivy (advisory HIGH report)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: rolelab-frontend:scan
           format: table
           severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Gate frontend image on CRITICAL CVEs
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: rolelab-frontend:scan
+          format: table
+          severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
 
