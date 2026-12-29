@@ -18,3 +18,7 @@ dist/
 *.sqlite3
 *.log
 .DS_Store
+.vercel/
+
+.vercel
+.env*
